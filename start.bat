@@ -10,18 +10,35 @@ set DEVFILE=devices_list.txt
 set TMP_DEVICES=__devices_tmp.txt
 set TMP_LIST=__devices_list.txt
 set TMP_USB=__usb_only.txt
+set SCRCPY_URL=https://github.com/Genymobile/scrcpy/releases/download/v%REQUIRED_VERSION%/scrcpy-win64-v%REQUIRED_VERSION%.zip
+set SCRCPY_DIR=%~dp0scrcpy
 
 :: -----------------------
-:: Check scrcpy presence & version
+:: Check scrcpy presence & auto-install if missing
 :: -----------------------
 where scrcpy >nul 2>&1
 if %errorlevel% neq 0 (
-    echo ERROR: scrcpy not found in PATH.
-    echo Please install scrcpy %REQUIRED_VERSION% and make sure scrcpy.exe is in your PATH.
-    pause
-    exit /b
+    echo scrcpy not found. Installing scrcpy %REQUIRED_VERSION%...
+    
+    if not exist "%SCRCPY_DIR%" mkdir "%SCRCPY_DIR%"
+    powershell -command ^
+        "Invoke-WebRequest -Uri '%SCRCPY_URL%' -OutFile '%SCRCPY_DIR%\scrcpy.zip'" || (
+            echo Failed to download scrcpy from GitHub.
+            pause
+            exit /b
+        )
+
+    echo Extracting scrcpy...
+    powershell -command ^
+        "Expand-Archive -Path '%SCRCPY_DIR%\scrcpy.zip' -DestinationPath '%SCRCPY_DIR%' -Force"
+
+    set PATH=%SCRCPY_DIR%\scrcpy-win64-v%REQUIRED_VERSION%;%PATH%
+    echo scrcpy installed successfully.
 )
 
+:: -----------------------
+:: Check scrcpy version
+:: -----------------------
 for /f "tokens=2" %%v in ('scrcpy --version ^| findstr /b "scrcpy" 2^>nul') do set SCRCPY_VERSION=%%v
 if "%SCRCPY_VERSION%"=="" set SCRCPY_VERSION=unknown
 echo Found scrcpy version: %SCRCPY_VERSION%
@@ -134,7 +151,7 @@ if "%ADDCHOICE%"=="3" goto ADD_TAILSCALE
 goto MAIN_LOOP
 
 :: -----------------------
-:: Add via USB (enable tcpip + auto IP detection)
+:: Add via USB
 :: -----------------------
 :ADD_USB
 echo Detecting USB devices...
